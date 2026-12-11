@@ -1,0 +1,15 @@
+#kitdownloadandunpackedkitstayoutoftheentry
+kit/
+kit.download
+kit.fresh
+kit.headers
+kit-description.json
+#localrunoutputandtranscriptbundles
+out/
+out2/
+transcripts*.tar.gz
+#nevercommitsecrets
+.env
+*.keypair.json
+makefun-keypair.json
+.claude/

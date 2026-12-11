@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar: protocols with no token yet, ranked by implied launch value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<!--
+  Token Radar dashboard. Static, no network: every number comes from ../data.js (window.RADAR),
+  which main.ts writes from the sealed DefiLlama snapshot. app.js renders four views, picked by the URL hash:
+    #board                         the ranked board (sortable columns)
+    #board?cat=RWA&chain=Base&...  the same board with filters applied (cat, chain, tier, tvl, trend, q, complete, sort)
+    #p/<slug>                      one protocol: implied value broken into factors, data notes, farm plan
+    #method, #excluded             how the value is computed; what was left out and why
+-->
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Token Radar</h1>
+    <p class="sub">DeFi protocols that still record <strong>no token</strong>, ranked by what a launch would be worth, each with a step-by-step farm plan.
+      Source: sealed <span id="source">DefiLlama</span> snapshot of <time id="asof">(loading)</time>.</p>
+  </div>
+  <dl class="kpis" id="kpis" aria-label="Board summary"></dl>
+</header>
+
+<nav class="tabs" aria-label="Views">
+  <a href="#board" data-view="board">Board</a>
+  <a href="#p/" data-view="detail" id="tab-detail">Protocol detail</a>
+  <a href="#method" data-view="method">How the value is computed</a>
+  <a href="#excluded" data-view="excluded">Excluded protocols</a>
+  <a href="#live" data-view="live">Token already trades</a>
+</nav>
+
+<main>
+  <section id="view-board" class="view" aria-labelledby="h-board">
+    <h2 id="h-board" class="sr">Ranked board</h2>
+    <p class="formula"><b>Implied value</b> = TVL &times; category multiple &times; growth &times; age &times; chain.
+      A model of launch value from snapshot fields, not a price. <a href="#method">How each factor is set</a>.</p>
+
+    <form id="filters" class="filters" autocomplete="off" aria-label="Filter the board">
+      <label>Search<input id="f-q" name="q" type="search" placeholder="name or slug"></label>
+      <label>Category<select id="f-cat" name="cat"><option value="">All categories</option></select></label>
+      <label>Chain<select id="f-chain" name="chain"><option value="">All chains</option></select></label>
+      <label>Tier<select id="f-tier" name="tier">
+        <option value="">Watchlist and early</option>
+        <option value="watchlist">House watchlist only</option>
+        <option value="early">Early (not on watchlist)</option>
+      </select></label>
+      <label>Min TVL<select id="f-tvl" name="tvl">
+        <option value="">Any</option>
+        <option value="10000000">$10M+</option>
+        <option value="50000000">$50M+</option>
+        <option value="250000000">$250M+</option>
+        <option value="1000000000">$1B+</option>
+      </select></label>
+      <label>7-day TVL<select id="f-trend" name="trend">
+        <option value="">Any</option>
+        <option value="up">Growing</option>
+        <option value="down">Shrinking</option>
+        <option value="none">Not recorded</option>
+      </select></label>
+      <label class="check"><input id="f-complete" name="complete" type="checkbox"> Complete data only</label>
+      <button type="reset" id="f-reset">Clear filters</button>
+    </form>
+
+    <p id="active" class="active" aria-live="polite"></p>
+
+    <div class="tablewrap">
+      <table id="board-table" class="board">
+        <caption class="sr">Protocols with no token, ranked by implied launch value. Click a column to sort, a row to open its detail.</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="num"><button type="button" data-sort="k">Rank</button></th>
+            <th scope="col"><button type="button" data-sort="n">Protocol</button></th>
+            <th scope="col"><button type="button" data-sort="c">Category</button></th>
+            <th scope="col">Chains</th>
+            <th scope="col" class="num"><button type="button" data-sort="tvl">TVL</button></th>
+            <th scope="col" class="num"><button type="button" data-sort="d7">7d</button></th>
+            <th scope="col" class="num"><button type="button" data-sort="age">Age</button></th>
+            <th scope="col" class="num"><button type="button" data-sort="m">Multiple</button></th>
+            <th scope="col" class="num"><button type="button" data-sort="v">Implied value</button></th>
+            <th scope="col">Tier</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="boardfoot" class="foot"></p>
+  </section>
+
+  <section id="view-detail" class="view" hidden aria-live="polite">
+    <div id="detail"></div>
+  </section>
+
+  <section id="view-method" class="view prose" hidden aria-labelledby="h-method">
+    <h2 id="h-method">How the implied value is computed</h2>
+    <p>Each protocol on the board records no token in the snapshot (no CoinGecko id, no symbol, no market cap) and is not a wrapped,
+      staked or liquid-staking product of a token that already trades. Its implied launch value is:</p>
+    <p class="formula big">TVL &times; category multiple &times; growth &times; age &times; chain</p>
+    <ol id="method-steps"></ol>
+    <h3>Category multiples, from launched tokens in the same snapshot</h3>
+    <p>Market cap divided by TVL for every protocol that does have a token, grouped by category; the board uses the median.</p>
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th scope="col">Category</th><th scope="col" class="num">Launched tokens</th><th scope="col" class="num">Median mcap / TVL</th><th scope="col">Used?</th></tr></thead>
+        <tbody id="comps"></tbody>
+      </table>
+    </div>
+    <h3>Limits of the data</h3>
+    <ul>
+      <li>One sealed snapshot: TVL and the 7-day change are a single reading, not a trend.</li>
+      <li>A missing field is never guessed. The row says what is missing and which neutral factor was used instead.</li>
+      <li>Implied value is what a launch at today's comparable multiples would be worth, not a forecast that a token or airdrop will happen.</li>
+    </ul>
+  </section>
+
+  <section id="view-excluded" class="view" hidden aria-labelledby="h-excluded">
+    <h2 id="h-excluded">Excluded protocols</h2>
+    <p>Left off the board because they already record a token, or are a wrapped or staked product of one that trades. Largest by TVL first.</p>
+    <dl id="ex-counts" class="kpis small"></dl>
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th scope="col">Protocol</th><th scope="col">Category</th><th scope="col" class="num">TVL</th><th scope="col">Reason</th></tr></thead>
+        <tbody id="ex-rows"></tbody>
+      </table>
+    </div>
+    <p id="ex-foot" class="foot"></p>
+  </section>
+
+  <section id="view-live" class="view" hidden aria-labelledby="h-live">
+    <h2 id="h-live">Token already trades: kept off the board</h2>
+    <p>These protocols record a token with a market cap in the snapshot, so a launch is behind them, not ahead. They are never ranked on the board; their market cap / TVL ratios are what set the category multiples. Largest market cap first.</p>
+    <div class="tablewrap">
+      <table class="plain">
+        <thead><tr><th scope="col">Protocol</th><th scope="col">Symbol</th><th scope="col">Category</th><th scope="col" class="num">TVL</th><th scope="col" class="num">Market cap</th><th scope="col" class="num">Mcap / TVL</th></tr></thead>
+        <tbody id="live-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="bottom">
+  <p>Every protocol, TVL and date is a row of the sealed snapshot; nothing is fetched live. Farm plans name real costs and risks.
+    This is a model, not financial advice: deposits carry contract risk and a token may never launch.</p>
+</footer>
+
+<noscript><p class="noscript">The board needs JavaScript; the full ranked data is also in board.json next to this folder.</p></noscript>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

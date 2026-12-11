@@ -1,0 +1,13 @@
+{
+  "name": "token-radar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "make.fun token-radar-01 entry: DeFi protocols that record no token yet, ranked by implied launch value, with farm plans.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node main.ts --input kit/token-radar-01-kit/input/snapshot.json --output out",
+    "inspect": "node tools/inspect.mjs out"
+  }
+}

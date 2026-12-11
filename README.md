@@ -1,5 +1,7 @@
 # Token Radar
 
+[![make.fun](https://make.fun/badge/token-radar-01.svg)](https://make.fun/competitions/token-radar-01) [![Rank](https://make.fun/badge/token-radar-01/ningyao955/token-radar/rank.svg)](https://make.fun/competitions/token-radar-01) [![Reward](https://make.fun/badge/token-radar-01/ningyao955/token-radar/reward.svg)](https://make.fun/competitions/token-radar-01)
+
 Entry for make.fun **token-radar-01**. Token Radar reads a sealed DefiLlama snapshot and keeps the DeFi protocols that record no token yet. It ranks them by a modelled implied launch value and gives every row a step-by-step farm plan. A static dashboard shows the board.
 
 > The implied value is a model built from snapshot fields. It is not a price, a forecast or financial advice. Farm plans put real funds at smart-contract risk.
